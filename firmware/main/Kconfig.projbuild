@@ -1,0 +1,124 @@
+# Agent status notifier firmware.
+#
+# The selected ESP-IDF target chooses the board defaults:
+#
+#   ESP32-S3  Waveshare ESP32-S3-Matrix: 8x8 WS2812B, GPIO14, 4 slots, RGB
+#   ESP32-C3  SuperMini with onboard WS2812B: 1 pixel, GPIO8, 1 slot, GRB
+#
+# On the matrix four agent slots share the 64 pixels as 3x3 tiles (a 4x4 tile
+# when alone), arranged from how many slots are in use.  On the C3 the single
+# LED is one slot; the host picks which agent it summarises.
+#
+# Waveshare's schematic fixes the matrix data pin but not the order in which
+# the 64 LEDs are chained.  The four matrix switches below default to the
+# wiring used by the community ESPHome configuration for that board; if the
+# `corners` pattern shows the colours in the wrong places, flip one and rebuild.
+
+config NOTIFIER_RGB_GPIO
+    int "GPIO of the WS2812 data line"
+    default 14 if IDF_TARGET_ESP32S3
+    default 8 if IDF_TARGET_ESP32C3
+    default 8
+    range 0 21 if IDF_TARGET_ESP32C3
+    range 0 48 if IDF_TARGET_ESP32S3
+    help
+        Data pin of the WS2812 chain.  The ESP32-S3-Matrix uses GPIO14; the
+        ESP32-C3 SuperMini's single onboard WS2812 uses GPIO8.
+
+config NOTIFIER_SLOT_COUNT
+    int "Number of agent slots"
+    default 4 if IDF_TARGET_ESP32S3
+    default 1 if IDF_TARGET_ESP32C3
+    default 4
+    range 1 1 if IDF_TARGET_ESP32C3
+    range 1 4 if IDF_TARGET_ESP32S3
+    help
+        The S3 matrix firmware has four 3x3 tiles; four is the normal value.
+        The C3 has one physical pixel, so it is one slot.  On the matrix,
+        lower it only to test a subset without a daemon.
+
+config NOTIFIER_MAX_BRIGHTNESS
+    int "Maximum LED brightness (0-255)"
+    default 40
+    range 0 255
+    help
+        Upper clamp for the brightness the host may request.  The default 40
+        (about 16%) keeps the 64-LED matrix comfortable on USB; it is also a
+        safe, clearly visible level for the C3's single WS2812.
+
+config NOTIFIER_MATRIX_COLUMN_MAJOR
+    bool "Chain runs down columns (not rows)"
+    default n if IDF_TARGET_ESP32C3
+    default n
+    help
+        Waveshare's demo drives the matrix row by row (row * 8 + col), so this
+        is off by default. Enable only if the panel turns out to be chained in
+        columns.
+
+config NOTIFIER_MATRIX_SERPENTINE
+    bool "Every other line runs in the opposite direction"
+    default n if IDF_TARGET_ESP32C3
+    default n
+    help
+        The demo uses a progressive chain (all rows left-to-right). Enable for
+        a panel whose rows alternate direction.
+
+config NOTIFIER_MATRIX_FLIP_X
+    bool "Mirror logical X before mapping"
+    default y if IDF_TARGET_ESP32S3
+    default n
+    help
+        This board's row-major chain starts at the bottom-right as viewed with
+        the USB port down, so the display is rotated 180 degrees: both FLIP_X
+        and FLIP_Y are enabled to put logical (0,0) at the top-left.
+
+config NOTIFIER_MATRIX_FLIP_Y
+    bool "Mirror logical Y before mapping"
+    default y if IDF_TARGET_ESP32S3
+    default n
+    help
+        See FLIP_X; together they rotate the logical image by 180 degrees.
+
+choice NOTIFIER_COLOR_ORDER
+    prompt "WS2812 colour order"
+    default NOTIFIER_COLOR_ORDER_RGB if IDF_TARGET_ESP32S3
+    default NOTIFIER_COLOR_ORDER_GRB if IDF_TARGET_ESP32C3
+    default NOTIFIER_COLOR_ORDER_RGB
+    help
+        Byte order on the LED data line.  The S3 matrix demo constructs
+        Adafruit_NeoPixel with NEO_RGB, so that board is R,G,B.  The C3
+        SuperMini's single WS2812B is the usual G,R,B.  Verify with
+        `pattern corners` on the matrix (top-left red, top-right green,
+        bottom-left blue, bottom-right white) or `pattern red|green|blue`
+        on the C3.
+
+config NOTIFIER_COLOR_ORDER_GRB
+    bool "G,R,B (standard WS2812B)"
+
+config NOTIFIER_COLOR_ORDER_GBR
+    bool "G,B,R"
+
+config NOTIFIER_COLOR_ORDER_BRG
+    bool "B,R,G"
+
+config NOTIFIER_COLOR_ORDER_RGB
+    bool "R,G,B (ESP32-S3-Matrix)"
+
+endchoice
+
+config NOTIFIER_BOOT_DEMO
+    bool "Show a short test pattern at boot"
+    default y
+    help
+        Flashes green, then white, then the board's colour check (four corner
+        colours on the matrix, blue on the single LED).  Useful when bringing
+        up a board; disable for an installation that should stay dark until
+        the daemon connects.
+
+config NOTIFIER_BLE_NAME
+    string "BLE device name"
+    default "AgentNotifier"
+    help
+        The name the board advertises, and the name the host daemon looks for.
+        Change it only if more than one notifier shares the room: then give each
+        board a distinct name and point each daemon at its own board.

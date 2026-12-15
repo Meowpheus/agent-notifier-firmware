@@ -1,0 +1,15 @@
+# ESP-IDF build output
+firmware/build/
+firmware/build-c3/
+
+# Local SDK config: regenerated from sdkconfig.defaults, holds this machine's
+# menuconfig choices only.
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/sdkconfig.c3
+firmware/sdkconfig.c3.old
+firmware/dependencies.lock
+
+# Python bytecode
+__pycache__/
+*.pyc
